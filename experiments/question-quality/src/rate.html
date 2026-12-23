@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rate the questions</title>
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#fafaf8, #17181a); --card: light-dark(#fff, #212326); --text: light-dark(#1d1f21, #e8e8e6);
+    --dim: light-dark(#5f6368, #a3a7ad); --line: light-dark(#d9dadc, #3b3e43); --accent: light-dark(#2453c9, #8fb0ff);
+    --good: light-dark(#17703a, #7fd6a0); --bad: light-dark(#b3261e, #ff9d94); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px 80px; }
+  header { display: flex; justify-content: space-between; gap: 12px; color: var(--dim); font-size: 15px; }
+  progress { width: 100%; height: 6px; margin: 8px 0 24px; accent-color: var(--accent); }
+  h1 { font-size: 21px; line-height: 1.45; font-weight: 600; margin: 4px 0 20px; }
+  h2 { font-size: 16px; margin: 24px 0 8px; }
+  button, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  textarea { width: 100%; min-height: 84px; }
+  .option { display: block; width: 100%; text-align: left; margin-bottom: 10px; }
+  .option:disabled { color: inherit; cursor: default; }
+  .option.right { border: 2px solid var(--good); } .option.wrong { border: 2px solid var(--bad); }
+  .why { display: block; margin-top: 6px; color: var(--dim); font-size: 15px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .row button[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+  .primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+  .primary:disabled { opacity: .45; cursor: default; }
+  blockquote { margin: 0; padding: 0 0 0 14px; border-left: 3px solid var(--line); }
+  details { margin-top: 12px; } summary { cursor: pointer; color: var(--accent); }
+  pre { white-space: pre-wrap; font: 15px/1.5 Georgia, serif; }
+  .dim { color: var(--dim); font-size: 15px; } nav { display: flex; justify-content: space-between; margin-top: 24px; }
+</style>
+<main id="app">Loading…</main>
+<script type="module">
+const app = document.getElementById("app");
+const { items, ratings } = await (await fetch("/items")).json();
+let at = Math.max(0, items.findIndex((i) => !ratings[i.id]));
+
+// Builds elements from text only, so nothing in a question can run as HTML.
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((c) => c != null));
+  return node;
+}
+function choice(label, options, onPick) {
+  const buttons = options.map(([value, text]) => el("button", { type: "button", textContent: text, onclick: () => {
+    buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.value === String(value))));
+    onPick(value);
+  }, value: String(value) }));
+  buttons.forEach((b) => b.setAttribute("aria-pressed", "false"));
+  const row = el("div", { className: "row" }, ...buttons);
+  row.setAttribute("role", "group"); row.setAttribute("aria-label", label);
+  return [el("h2", { textContent: label }), row];
+}
+function header() {
+  const done = items.filter((i) => ratings[i.id]).length;
+  return [el("header", {}, el("span", { textContent: `Question ${at + 1} of ${items.length}` }), el("span", { textContent: `${done} rated` })),
+    el("progress", { max: items.length, value: done, ariaLabel: "Questions rated" })];
+}
+function show() {
+  if (!items.length) return app.replaceChildren(el("p", { textContent: "No questions yet. Run the generator first." }));
+  const q = items[at];
+  let picked = null;
+  const after = el("div");
+  const body = el("div");
+  if (q.options) {
+    const buttons = q.options.map((o, i) => el("button", { className: "option", onclick: () => {
+      picked = i;
+      buttons.forEach((b, j) => {
+        b.disabled = true;
+        if (q.options[j].correct) b.classList.add("right"); else if (j === i) b.classList.add("wrong");
+        b.append(el("span", { className: "why", textContent: (q.options[j].correct ? "Correct. " : "Incorrect. ") + q.options[j].why }));
+      });
+      reveal();
+    } }, o.text));
+    body.append(...buttons);
+  } else {
+    const answer = el("textarea", { ariaLabel: "Your answer", placeholder: "Answer in a few sentences, or just think it through. This isn't saved." });
+    const button = el("button", { textContent: "Show the key points", onclick: () => { button.remove(); reveal(); } });
+    body.append(answer, el("div", { className: "row" }, button));
+  }
+  function reveal() {
+    let correct = null, useful = null;
+    const comment = el("textarea", { ariaLabel: "Comment, optional", placeholder: "Comment (optional): what's wrong, confusing or good?" });
+    const next = el("button", { className: "primary", textContent: "Save and continue", disabled: true, onclick: async () => {
+      next.disabled = true;
+      const rating = { correct, useful, picked, comment: comment.value };
+      const res = await fetch("/rate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: q.id, ...rating }) }).catch(() => null);
+      if (!res?.ok) { status.textContent = "Not saved. Is the rating server still running?"; next.disabled = false; return; }
+      ratings[q.id] = rating;
+      const unrated = items.findIndex((i) => !ratings[i.id]);
+      if (unrated < 0) return finished();
+      at = unrated; show(); scrollTo(0, 0);
+    } });
+    const ready = () => { next.disabled = correct === null || useful === null; };
+    const status = el("p", { className: "dim", role: "status" });
+    after.replaceChildren(
+      ...(q.key_points ? [el("h2", { textContent: "A strong answer covers" }), el("ul", {}, ...q.key_points.map((k) => el("li", { textContent: k })))] : []),
+      el("h2", { textContent: "Explanation" }), el("p", { textContent: q.explanation }),
+      el("h2", { textContent: `From the book, page ${q.citation.page}` }), el("blockquote", { textContent: q.citation.quote }),
+      el("details", {}, el("summary", { textContent: "Read the full section" }), ...q.pages.map((p) => el("div", {}, el("p", { className: "dim", textContent: `Page ${p.page}` }), el("pre", { textContent: p.text })))),
+      ...choice("Is everything here factually correct?", [["yes", "Yes"], ["no", "No"], ["unsure", "Not sure"]], (v) => { correct = v; ready(); }),
+      ...choice("Would you want this in a lesson?", [[true, "👍 Yes"], [false, "👎 No"]], (v) => { useful = v; ready(); }),
+      el("h2", { textContent: "Anything else?" }), comment, el("p", {}, next), status);
+  }
+  const nav = el("nav", {},
+    el("button", { textContent: "Previous", disabled: at === 0, onclick: () => { at--; show(); } }),
+    el("button", { textContent: "Skip for now", disabled: at === items.length - 1, onclick: () => { at++; show(); } }));
+  app.replaceChildren(...header(), el("p", { className: "dim", textContent: `${q.chapter} · ${q.section}${ratings[q.id] ? " · already rated" : ""}` }), el("h1", { textContent: q.question }), body, after, nav);
+}
+function finished() {
+  app.replaceChildren(...header(), el("h1", { textContent: "All rated. Thank you!" }), el("p", { textContent: "Run “npm run report” to see which model wrote what." }));
+}
+if (items.length && items.every((i) => ratings[i.id])) finished(); else show();
+</script>
+</html>

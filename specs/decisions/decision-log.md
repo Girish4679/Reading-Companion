@@ -101,3 +101,132 @@ Plan the hosted deployment for multiple users on Vercel + Supabase (Postgres), w
 per-user data partitioning. Remains a stretch deliverable; MVP only keeps the interfaces open for it.
 Triggers residual items R1 (auth provider) and R2 (copyright posture when hosted) in
 [open-questions](open-questions.md).
+
+---
+
+*Added 2026-12-22, after inspecting the actual book file.*
+
+### D19 — The DDIA source is a purchased ebook with real text **[C]**
+The file is a typeset PDF the user bought, not a scan. It has extractable text, printed page labels,
+and a chapter outline.
+**Why it matters:** Ingestion reads text, page numbers, and chapters directly instead of guessing them.
+**Supersedes:** The "scanned copy" premise in D2–D4, and the offset detection in D15. Printed page
+stays canonical. The rest of D3 stands: the user supplies legitimate files, and the tool never fetches book text.
+
+### D20 — Expected inputs are text PDFs and `.txt` files **[C]**
+Books, research papers, and articles from X, none of which should need OCR.
+**Supersedes:** The deferral of text PDFs to post-MVP in D1.
+
+### D21 — Handwritten notes are P1, after the core milestones **[C]**
+The user has handwritten notes as scanned PDF images to upload later. This is the only use case for
+image-to-text. The tool choice is open: D14 chose Tesseract for printed pages, not handwriting.
+
+### D22 — The daily lesson is the heart of the product **[C]**
+A short daily lesson built from what the user has already read: mostly multiple choice, plus one or
+two open-ended questions. Bookmarking and notes support it.
+**Why:** The goal is to make what was read stick. Modeled on Devmaxx's loop, but personalized to the
+user's own reading, with spaced review.
+
+### D23 — Web interface hosted on Vercel, not a CLI **[C]**
+**Why:** Easier to read, more intuitive, and more enjoyable to learn with than terminal commands.
+**Supersedes:** The CLI as the interface, and the "no web dashboard" non-goal. It also brings hosting
+forward from a stretch goal (D11, D18). Storage and language consequences are still under discussion.
+
+### D24 — Choose the lesson model by field test: Haiku 5.5 vs. a local Qwen 3 **[C]**
+Run the same passages through both and compare question quality before committing.
+**Why:** The product depends on the questions being strong and useful.
+
+### D25 — Hosted Postgres on Supabase from the start **[C]**
+**Why:** Vercel does not persist files written by the app, so a SQLite file would not survive. Starting
+on SQLite would mean building storage twice.
+**Cost accepted:** No offline use, a login is required, and data sits with a third party.
+**Supersedes:** Local-first storage and the offline guarantee (D9, D11, D12). Saving progress must
+still never depend on an AI call.
+
+### D26 — TypeScript with Next.js for frontend and backend **[C]**
+**Why:** The app is mostly interface plus waiting on the database and AI, so one language and one
+deployment matter more than raw speed. A browser interface needs JavaScript or TypeScript anyway.
+**Considered:** Python (best PDF and AI tools, but usually a second codebase), Java (most setup, no
+benefit at one user), Rust (speed that would not be noticeable here).
+**Fallback:** A small Python import script writing to the same database, if papers extract badly or
+handwriting must be processed locally.
+**Supersedes:** Python, Typer, Pydantic, and pytest as the core stack.
+
+### D27 — Question quality pipeline **[C]**
+Find the key idea → write the question with an explanation and page citation → a second AI call answers
+from the passage alone, and disagreement discards the question → the user can flag bad questions, which
+become test cases.
+**Why:** Nobody edits the generated lessons, so quality needs its own checks.
+
+### D28 — Daily concept selection is weighted, not random **[C]**
+Mostly weak or overdue concepts, plus one random pick, all from material already read.
+**Why:** Pure randomness ignores what is being forgotten.
+
+### D29 — Vector search is postponed until open-ended questions about the book **[C]**
+**Why:** Lessons already know which pages were read, so they need no search. Compare it with keyword
+search when milestone 5 is reached.
+
+### D30 — No paid AI: the laptop writes lessons, the website displays them **[C]**
+Lessons are generated on the user's laptop and saved to Supabase. The Vercel site only reads them, so
+it needs no AI key. The laptop uses the user's Claude plan through Claude Code, or a local model.
+**Why:** The user will not pay for an API, and a Pro plan includes no API credits. Lessons are written
+ahead of time, so nothing has to be generated while the user is on the site.
+**Cost accepted:** New lessons need the laptop to be on. Open-ended answers are self-graded first.
+**Limit:** Serving other users would require an API key under Anthropic's terms.
+
+### D31 — Question style and quality bar **[C]**
+Mostly scenario and tradeoff questions aimed at system design interviews, with one or two open-ended
+questions ending each lesson. At least 95% must be factually accurate, and every answer carries an exact
+quote and page number. Proving 95% takes about 60 questions with no errors, not 20.
+
+### D32 — Three separate feedback signals **[C]**
+Thumbs up or down (useful?), "this is wrong" (accuracy), and a comment at the end of each lesson.
+**Why:** Each needs a different response. Feedback never rewrites the instructions automatically.
+
+### D33 — The field test compares Haiku 5.5 with Qwen 3.5 9B **[C]**
+**Supersedes:** Qwen 3 in D24. Claude Sonnet 5.6 checks both, and the user's blind ratings decide.
+
+---
+
+*Added 2026-12-23, after the question quality test.*
+
+### D34 — Haiku 5.5 writes the lessons, Sonnet 5.6 checks them **[C]**
+Both run on the laptop through the user's Claude plan, behind one small interface so either can be swapped.
+**Evidence:** Haiku got an accepted question for 23 of 25 sections. Qwen 3.5 9B, with thinking on, got 4 of
+15 before we stopped it. That is about 2 drafts per accepted question against 10, or roughly 7 hours of
+laptop time for a day's 8 questions. Qwen also could not run reliably with the laptop lid closed.
+**Why Sonnet checks:** Haiku and Sonnet both caught 10 of 10 planted mistakes, but those are easier than
+natural ones, and a model may miss its own kind of error.
+**Cost accepted:** Lessons depend on the Claude plan, its limits, and its terms. A buffer of about 3 days of
+lessons covers short interruptions.
+**Still open:** The user's ratings must confirm at least 95% correct and 70% wanted in a lesson (D31).
+**Supersedes:** The local-model option in D30, and the user's ratings as the way to pick the writer in D33.
+
+---
+
+*Added 2026-12-23, Milestone 1 design.*
+
+### D36 — Email and password login through Supabase Auth, no public signups **[C/R]**
+**[C]** Email login, and row-level security so Postgres only returns the signed-in user's rows.
+**[R]** Only the user has an account. Others could be added by hand later.
+**Why:** Supabase already handles password hashing and sessions. Database rules protect the data even if our
+code forgets a filter.
+
+### D37 — Reading progress is a log, not one overwritten number **[C]**
+Each save adds a row with the page reached and the time. The current page is the latest row, and pages read in a
+period come from the difference between rows. The first row is a starting point, not pages read that day.
+**Why:** Lessons need to know what was read recently, which one overwritten number can't show.
+**Relies on:** The user reads straight through and never skips. Skipping would require page ranges.
+**Supersedes:** The `progress` and `reading_sessions` tables in the old data model.
+
+### D38 — Notes are text with an optional page and a "don't understand" marker **[C]**
+**Why:** The marker lets later lessons target confusing topics, for one extra field.
+
+### D39 — The website uses a REST API **[C]**
+The user chose REST endpoints over Next.js Server Actions, which were recommended.
+**Why:** Other callers are expected later (Muse, possibly other clients), so the API is built once, now.
+**Cost accepted:** More code while the website is the only caller. Every endpoint must check the login.
+
+### D40 — No pagination yet, but lists return `{ "items": [...] }` **[C/R]**
+**[C]** Pagination can come later. **[R]** The wrapper lets a `nextCursor` be added without breaking callers.
+**Why:** One user has a few books, about one reading entry a day, and perhaps a few hundred notes.
