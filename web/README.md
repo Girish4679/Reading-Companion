@@ -1,7 +1,7 @@
 # Reading Companion website
 
 Next.js site and REST API, with Supabase for login and data. Design: decisions D36–D40 in
-[the decision log](../specs/decisions/decision-log.md).
+[the decision log](../specs/decision-log.md).
 
 ## Set up
 1. Run `npm install`, `npx supabase login`, and `npx supabase link --project-ref <ref>`. Preview the tables with
