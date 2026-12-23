@@ -1,45 +1,77 @@
-# Reading Companion — Specifications
+# Reading Companion
 
-> **Direction changed on 2026-12-22.** This is now a hosted web app (Next.js, TypeScript, Supabase, Vercel)
-> built around a daily lesson. The [decision log](specs/decisions/decision-log.md) (D19 onward) and the
-> [roadmap](specs/product/scope-and-roadmap.md) are current. Where another spec disagrees, they win.
-> Other specs are updated as their milestone is reached.
-
-Context Engine · Reading Mode. A local-first CLI that helps you read, understand, and
-retain technical material — starting with *Designing Data-Intensive Applications, 2nd ed.*
-(DDIA), designed to extend to other sources and, later, a hosted deployment.
-
-These specs are the output of the requirements-discovery phase. They are written to be
-implemented from, not to be code. Each spec separates **Confirmed** requirements from
-**Assumptions** (things I inferred and will proceed on unless corrected) and
-**Recommendations** (my proposed approach, open to change).
-
-## How the specs are organized
-
-| Folder | What's in it |
-|---|---|
-| [`decisions/`](decisions/) | The decision log from discovery, and still-open questions. Read this first. |
-| [`product/`](product/) | Vision, goals, principles, scope/roadmap, success metrics. |
-| [`architecture/`](architecture/) | System layers, the source abstraction, the AI adapter, and the future hosted migration. |
-| [`data/`](data/) | The SQLite data model and the ingestion pipeline (scanned PDF → chunks). |
-| [`features/`](features/) | One spec per capability: CLI, sessions, concepts, explain, recap/quiz, review. |
-| [`quality/`](quality/) | Evaluation, testing, configuration, and cost/model policy. |
-
-## Reading order for a new contributor
-
-1. [product/overview.md](product/overview.md) — what this is and why.
-2. [decisions/decision-log.md](decisions/decision-log.md) — the choices already made and their rationale.
-3. [architecture/system-architecture.md](architecture/system-architecture.md) — the shape of the system.
-4. [data/data-model.md](data/data-model.md) — the persistent state everything hangs off.
-5. The `features/` specs, in any order.
+A personal web app that turns the technical book you're reading into a short daily lesson, and brings weak
+concepts back before you forget them. It starts with *Designing Data-Intensive Applications, 2nd ed.*
 
 ## Status
 
-Discovery complete. These are **v1 draft specs** pending your review. Nothing here is built yet.
-Open items that still need your input are tracked in
-[decisions/open-questions.md](decisions/open-questions.md).
+| Milestone | State |
+|---|---|
+| 0. Question quality test: which AI model writes good enough questions? | Models chosen; human ratings in progress |
+| 1. Web app: sign in, save your page, take notes | Built and live |
+| 2. Import books | Next |
+| 3. Daily lesson | Planned |
+| 4. Spaced review and streaks | Planned |
+| 5. Ask questions about the book | Planned |
 
-## Core stack (confirmed)
+Details are in the [roadmap](specs/product/scope-and-roadmap.md).
 
-Python · Typer (CLI) · SQLite · Pydantic (validation) · pytest · Claude Sonnet as the
-default model behind a provider interface · TOML configuration · installable local CLI.
+## How it works
+
+**Today:** browser → REST API (Next.js on Vercel) → Supabase (login and Postgres)
+
+- The browser only calls the REST API. It never talks to Supabase directly.
+- Every data endpoint checks the login, and Postgres row-level security limits each user to their own rows.
+- Each saved page is added to a reading log. The current page is the latest entry.
+
+**Planned for lessons:** a job on the owner's laptop writes and checks lessons ahead of time, then saves them to
+Supabase. The website only displays them, so it needs no AI key.
+
+## Tech stack
+
+| Part | Choice |
+|---|---|
+| Website and API | Next.js 16, React 19, TypeScript |
+| Database and login | Supabase (Postgres and Supabase Auth) |
+| Input validation | Zod |
+| Hosting | Vercel, deployed from `master` |
+| Tests | Node's test runner, with PGlite as an in-memory Postgres |
+| Writing questions | Claude Haiku 5.5 |
+| Checking questions | Claude Sonnet 5.6 |
+
+The reasons, and the alternatives considered, are in the [decision log](specs/decisions/decision-log.md).
+
+## Code structure
+
+```
+web/                            The website and REST API
+  src/app/                      Pages: sign in, reading list, one book
+  src/app/api/                  REST endpoints
+  src/lib/api.ts                Login check, request parsing and error responses
+  src/lib/data.ts               The only module that queries the database
+  src/lib/log.ts                Structured logs without personal data
+  src/lib/client.ts             How pages call the API
+  supabase/migrations/          Database tables and privacy rules
+  tests/                        Database and API tests
+experiments/question-quality/   Milestone 0: compares AI models at writing questions
+specs/                          Design documents
+```
+
+## Run it
+
+You need Node.js 22 or later and a free Supabase project. Follow the setup steps in [web/README.md](web/README.md),
+then:
+
+```
+cd web
+npm run dev
+```
+
+The question test has [its own README](experiments/question-quality/README.md). Book text is never committed: you
+supply your own copy.
+
+## About the specs
+
+The [decision log](specs/decisions/decision-log.md) and [roadmap](specs/product/scope-and-roadmap.md) are current.
+The other documents in `specs/` describe an earlier version of the project, a local command-line tool in Python, and
+are updated as each milestone reaches them. Where they disagree, the decision log wins.
