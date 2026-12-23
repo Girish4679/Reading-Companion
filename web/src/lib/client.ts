@@ -7,6 +7,15 @@ class HttpError extends Error {
   }
 }
 
+async function explain(res: Response, path: string) {
+  if (res.status === 401 && path !== "/session") return "You've been signed out. Sign in again in another tab, then retry here.";
+  // Vercel's firewall blocks repeated sign-ins before our API runs.
+  if (res.status === 403 && path === "/session") return "Too many sign-in attempts. Wait 5 minutes and try again.";
+  // Our API sends `error` as text. Vercel's own errors send an object.
+  const error = (await res.json().catch(() => null))?.error;
+  return typeof error === "string" ? error : `Something went wrong (${res.status})`;
+}
+
 // The website uses the same REST API as any other caller (D39).
 export async function api<T = void>(path: string, method = "GET", body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -15,11 +24,7 @@ export async function api<T = void>(path: string, method = "GET", body?: unknown
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) {
-    const signedOut = res.status === 401 && path !== "/session";
-    const error = signedOut
-      ? "You've been signed out. Sign in again in another tab, then retry here."
-      : ((await res.json().catch(() => null))?.error ?? "Something went wrong");
-    throw new HttpError(res.status, error);
+    throw new HttpError(res.status, await explain(res, path));
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
