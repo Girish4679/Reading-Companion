@@ -1,5 +1,10 @@
 # Reading Companion — Specifications
 
+> **Direction changed on 2026-12-22.** This is now a hosted web app (Next.js, TypeScript, Supabase, Vercel)
+> built around a daily lesson. The [decision log](specs/decisions/decision-log.md) (D19 onward) and the
+> [roadmap](specs/product/scope-and-roadmap.md) are current. Where another spec disagrees, they win.
+> Other specs are updated as their milestone is reached.
+
 Context Engine · Reading Mode. A local-first CLI that helps you read, understand, and
 retain technical material — starting with *Designing Data-Intensive Applications, 2nd ed.*
 (DDIA), designed to extend to other sources and, later, a hosted deployment.

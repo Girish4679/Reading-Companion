@@ -1,1 +1,7 @@
 /Text
+.DS_Store
+node_modules/
+/experiments/question-quality/data/
+
+# Supabase command-line tool state
+supabase/.temp/
