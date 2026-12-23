@@ -1,13 +1,17 @@
 # Decision Log
 
-Chronological record of decisions made during requirements discovery, with rationale.
-Each entry: the decision, why, and what it supersedes in the original HLD where relevant.
+Every significant decision, in order, with its reasons. Replaced decisions stay, with a **Status** line pointing to
+what replaced them. An entry without one is current. For how the system fits together today, read
+[architecture.md](architecture.md).
+
+"HLD" is the original project plan, a local command-line tool. It was removed in D41 and is still in git history.
 
 Legend: **[C]** confirmed by user · **[R]** my recommendation, accepted · **[A]** working assumption.
 
 ---
 
 ### D1 — Design for multiple sources now, implement incrementally **[C]**
+**Status:** Partly replaced by D20 (which file types come first).  
 Introduce the `Source` / `Locator` / `LearningSession` abstractions from day one, but build
 only the physical-book (scanned PDF) and Markdown/text adapters in the MVP. PDFs-from-file,
 web articles, and docs come later.
@@ -17,6 +21,7 @@ without a schema/interface rewrite. Low added cost now; avoids a painful migrati
 generalized `sources` direction.
 
 ### D2 — Ingest the full book text **[C]**
+**Status:** Current, except that the book is not a scan (D19).  
 The system will ingest the book's text, mapped to page numbers, rather than relying only on
 manually typed excerpts.
 **Why:** The user wants the tool to "already know the concepts up to page N" and to produce
@@ -24,17 +29,19 @@ page-cited explanations. That is impossible from manual notes alone.
 **Supersedes:** The HLD's founding premise of a text-free, physical-only workflow (HLD §3, line 49).
 
 ### D3 — Legitimate copy only; user supplies the file **[C]**
+**Status:** Current, except that the book is not a scan (D19).  
 The book is the user's own legally-owned copy (physical 2nd edition, which they scanned to PDF).
 The tool ingests a file the user provides; it never downloads or fetches book text from the internet.
 **Why:** Copyright. We will not source pirated text. BYO-copy also fits the adapter model cleanly.
 
 ### D4 — Source is a scanned PDF; OCR quality is a known risk **[C/A]**
+**Status:** Replaced by D19.  
 The user scanned their physical copy, so the input is images requiring OCR.
 **Why / caveat:** OCR text and page mapping will have errors that bound citation accuracy.
-Treated as a known risk to mitigate (see [ingestion-pipeline](../data/ingestion-pipeline.md)),
-not a blocker. **[A]** that the scan is one PDF covering the book with recoverable page boundaries.
+Treated as a known risk to mitigate, not a blocker. **[A]** that the scan is one PDF covering the book with recoverable page boundaries.
 
 ### D5 — Retrieval starts simple (Option A), embeddings deferred **[C]**
+**Status:** Current. See also D29.  
 MVP uses structured text chunks + per-chapter concept lists queried with ordinary SQL and
 page-range filters. Semantic/embedding retrieval is deferred to a later phase and added only
 if `explain` demonstrably fails to find the right passages.
@@ -42,6 +49,7 @@ if `explain` demonstrably fails to find the right passages.
 Start cheap and simple; keep the chunk/locator model embedding-ready.
 
 ### D6 — Eager parse, lazy concept surfacing, user edits win **[C]**
+**Status:** To be revisited in milestone 3.  
 Parse and chunk the whole PDF once at import (cheap, no model). Extract/surface *concepts* only
 up to the user's current page, extracting further on demand if they jump ahead. User edits to a
 concept always override regenerated values.
@@ -49,6 +57,7 @@ concept always override regenerated values.
 keeps the user in control (HLD principle: user-controlled).
 
 ### D7 — Two review streams **[C]**
+**Status:** Partly replaced by D28. To be settled in milestone 4.  
 Review supports a **cumulative** stream (everything read so far) and a **chapter-scoped** stream.
 
 ### D8 — Explanations must cite page/section **[C]**
@@ -56,20 +65,23 @@ Every AI explanation cites the page(s)/section(s) its claims are grounded in. Un
 is flagged. This is both an evidence-based UX requirement and the ground truth for evaluation.
 
 ### D9 — AI is optional; the core works offline **[C, from HLD]**
+**Status:** Replaced by D25, except that saving progress must never depend on AI.  
 Progress tracking, saving, resuming, notes, and review scheduling must work with no API key and
 no network. Only explain/recap/quiz/concept-extraction call a model.
 
 ### D10 — AI adapter logs outbound context **[R]**
+**Status:** To be revisited in milestone 3.  
 "Local-first" means data is stored locally; it does not mean processing is local. Every model call
 logs exactly what context (book passages, notes) was sent, so the user can see what left their machine.
 
 ### D11 — Design for a later hosted migration **[C]**
+**Status:** Replaced by D25.  
 The MVP is local-first (single user, single machine). The architecture must not foreclose a later
 move to a hosted deployment (e.g. Vercel + a managed Postgres-class DB). Persistence and config are
 kept behind interfaces so the storage backend can change without rewriting features.
-See [future-hosted-migration](../architecture/future-hosted-migration.md).
 
 ### D12 — No sync in the MVP **[A]**
+**Status:** Replaced by D25.  
 Single machine, no multi-device sync, until the hosted migration. Correct me if you expect sync sooner.
 
 ---
@@ -77,15 +89,18 @@ Single machine, no multi-device sync, until the hosted migration. Correct me if 
 *The following resolve the discovery open questions (OQ1–OQ6).*
 
 ### D13 — No-key behavior: skip gracefully **[C]** (OQ1)
+**Status:** Replaced by D30: the website makes no AI calls.  
 When no API key is configured, AI commands skip the AI step with a clear message and exit 0, still
 performing their non-AI part. Core commands are unaffected. Common response shape = `AIResult`.
 
 ### D14 — OCR: Tesseract, lightest config **[C]** (OQ2)
+**Status:** Replaced by D19. No image-to-text is needed.  
 Use Tesseract in its lightest viable configuration. Known caveat: the input is a scanned (image) PDF,
 so OCR error depends on scan quality — not error-free. Keep confidence-flagging + printed-page display
 so text can be verified against paper. Calibrate on a sample page if scans prove noisy.
 
 ### D15 — Canonical locator = printed page number **[C]** (OQ3)
+**Status:** Current, except the offset detection (D19).  
 Trust the book's printed page numbers. Printed page is canonical for display and citation; PDF page
 index is internal, with a stored offset.
 
@@ -97,10 +112,11 @@ User self-grades recall (correct/partial/incorrect) after seeing the cited passa
 grading deferred to Next.
 
 ### D18 — Hosted target: multi-user, Vercel + Supabase **[C]** (OQ6)
+**Status:** Partly replaced by D23 and D25: hosting came first. Multiple users remain a later goal.  
 Plan the hosted deployment for multiple users on Vercel + Supabase (Postgres), which adds auth and
 per-user data partitioning. Remains a stretch deliverable; MVP only keeps the interfaces open for it.
-Triggers residual items R1 (auth provider) and R2 (copyright posture when hosted) in
-[open-questions](open-questions.md).
+Raises two later questions: which login provider to use (settled in D36), and whether book text can be stored on a
+shared server for copyright reasons (milestone 2).
 
 ---
 
@@ -130,9 +146,10 @@ user's own reading, with spaced review.
 ### D23 — Web interface hosted on Vercel, not a CLI **[C]**
 **Why:** Easier to read, more intuitive, and more enjoyable to learn with than terminal commands.
 **Supersedes:** The CLI as the interface, and the "no web dashboard" non-goal. It also brings hosting
-forward from a stretch goal (D11, D18). Storage and language consequences are still under discussion.
+forward from a stretch goal (D11, D18). Storage and language were settled in D25 and D26.
 
 ### D24 — Choose the lesson model by field test: Haiku 5.5 vs. a local Qwen 3 **[C]**
+**Status:** Replaced by D33 and D34.  
 Run the same passages through both and compare question quality before committing.
 **Why:** The product depends on the questions being strong and useful.
 
@@ -167,6 +184,7 @@ Mostly weak or overdue concepts, plus one random pick, all from material already
 search when milestone 5 is reached.
 
 ### D30 — No paid AI: the laptop writes lessons, the website displays them **[C]**
+**Status:** Current, except the local-model option (D34).  
 Lessons are generated on the user's laptop and saved to Supabase. The Vercel site only reads them, so
 it needs no AI key. The laptop uses the user's Claude plan through Claude Code, or a local model.
 **Why:** The user will not pay for an API, and a Pro plan includes no API credits. Lessons are written
@@ -184,6 +202,7 @@ Thumbs up or down (useful?), "this is wrong" (accuracy), and a comment at the en
 **Why:** Each needs a different response. Feedback never rewrites the instructions automatically.
 
 ### D33 — The field test compares Haiku 5.5 with Qwen 3.5 9B **[C]**
+**Status:** Replaced by D34.  
 **Supersedes:** Qwen 3 in D24. Claude Sonnet 5.6 checks both, and the user's blind ratings decide.
 
 ---
@@ -230,3 +249,15 @@ The user chose REST endpoints over Next.js Server Actions, which were recommende
 ### D40 — No pagination yet, but lists return `{ "items": [...] }` **[C/R]**
 **[C]** Pagination can come later. **[R]** The wrapper lets a `nextCursor` be added without breaking callers.
 **Why:** One user has a few books, about one reading entry a day, and perhaps a few hundred notes.
+
+---
+
+*Added 2026-12-23, before Milestone 2.*
+
+### D41 — Three short design documents instead of a full set of specs **[C]**
+Keep this log (why), [architecture.md](architecture.md) (how it fits together today), and [roadmap.md](roadmap.md)
+(what's next). The other 19 documents were deleted.
+**Why:** They described a Python command-line tool that was never built, and readers trust documents even when they
+are out of date. The code, migrations and tests now show what the system does.
+**Considered:** Rewriting them. Much of that would describe features that aren't designed yet.
+**Cost accepted:** Less detail in one place, so architecture.md must be updated with each milestone.

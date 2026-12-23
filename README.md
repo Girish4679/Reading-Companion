@@ -14,7 +14,7 @@ concepts back before you forget them. It starts with *Designing Data-Intensive A
 | 4. Spaced review and streaks | Planned |
 | 5. Ask questions about the book | Planned |
 
-Details are in the [roadmap](specs/product/scope-and-roadmap.md).
+Details are in the [roadmap](specs/roadmap.md).
 
 ## How it works
 
@@ -39,7 +39,7 @@ Supabase. The website only displays them, so it needs no AI key.
 | Writing questions | Claude Haiku 5.5 |
 | Checking questions | Claude Sonnet 5.6 |
 
-The reasons, and the alternatives considered, are in the [decision log](specs/decisions/decision-log.md).
+The reasons, and the alternatives considered, are in the [decision log](specs/decision-log.md).
 
 ## Code structure
 
@@ -70,8 +70,8 @@ npm run dev
 The question test has [its own README](experiments/question-quality/README.md). Book text is never committed: you
 supply your own copy.
 
-## About the specs
+## Design documents
 
-The [decision log](specs/decisions/decision-log.md) and [roadmap](specs/product/scope-and-roadmap.md) are current.
-The other documents in `specs/` describe an earlier version of the project, a local command-line tool in Python, and
-are updated as each milestone reaches them. Where they disagree, the decision log wins.
+- [Architecture](specs/architecture.md): how it fits together today
+- [Decision log](specs/decision-log.md): why it is built this way
+- [Roadmap](specs/roadmap.md): what comes next
