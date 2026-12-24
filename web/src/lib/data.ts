@@ -9,13 +9,16 @@ import type { LogEntry, Note, Section, Source } from "./types";
 const page = z.int().min(1).max(100_000);
 const notEmpty = (o: object) => Object.keys(o).length > 0;
 
+const link = z.url({ protocol: /^https$/ }).max(500);
+const version = z.string().trim().min(1).max(50);
+
 export const newSource = z.object({
   title: z.string().trim().min(1).max(300),
   author: z.string().trim().max(300).nullish(),
   type: z.enum(["book", "paper", "article"]).optional(),
   // Shown as a link, so only https is allowed.
-  url: z.url({ protocol: /^https$/ }).max(500).nullish(),
-  version: z.string().trim().min(1).max(50).nullish(),
+  url: link.nullish(),
+  version: version.nullish(),
 });
 export const sourceChanges = newSource.partial().refine(notEmpty, "Nothing to change");
 export const logEntry = z.object({ page });
@@ -41,6 +44,8 @@ export const sectionList = z.object({
     const seen = new Set<string>();
     return items.every((s) => !seen.has(s.key) && (!s.parent || seen.has(s.parent)) && seen.add(s.key));
   }, "Each key must be unique, and a parent must come before its children"),
+  // Where these sections came from. Left out, the reading keeps its current link and version.
+  origin: z.object({ url: link.nullable(), version: version.nullable() }).optional(),
 });
 
 const LOG = "id, source_id, page, created_at";
@@ -115,10 +120,14 @@ export async function listSections(db: SupabaseClient, sourceId: string): Promis
   return rows.map((s) => ({ ...s, read: read(s.end_page) }));
 }
 
-export async function replaceSections(db: SupabaseClient, sourceId: string, { items }: z.infer<typeof sectionList>) {
-  const { error } = await db.rpc("replace_sections", { source: sourceId, items: items.map((s, position) => ({ ...s, position })) });
-  if (error?.code === "P0002") throw new ApiError(404, "Not found");
-  if (error) throw error;
+export async function replaceSections(db: SupabaseClient, sourceId: string, { items, origin }: z.infer<typeof sectionList>) {
+  const result = await db.rpc("replace_sections", {
+    source: sourceId,
+    items: items.map((s, position) => ({ ...s, position })),
+    ...(origin && { origin }),
+  });
+  if (result.error?.code === "P0002") throw new ApiError(404, "Not found");
+  added(result);
 }
 
 export async function listLog(db: SupabaseClient, sourceId: string) {

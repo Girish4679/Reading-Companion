@@ -19,7 +19,8 @@ const as = (user, sql, params = []) =>
 
 const CHAPTER = { key: "ch-1", parent: null, position: 0, title: "One", start_page: 1, end_page: 2 };
 const child = (key, position) => ({ key: `ch-1/${key}`, parent: "ch-1", position, title: key, start_page: 2, end_page: 4 });
-const replace = (user, items) => as(user, "select public.replace_sections($1, $2)", [book.id, JSON.stringify(items)]);
+const replace = (user, items, origin) =>
+  as(user, "select public.replace_sections($1, $2, $3)", [book.id, JSON.stringify(items), origin ? JSON.stringify(origin) : null]);
 const keys = async () => (await as(A, "select key from sections order by position")).map((r) => r.key);
 
 before(async () => {
@@ -76,6 +77,18 @@ test("a failed import leaves the old list untouched", async () => {
   await assert.rejects(replace(A, [CHAPTER, { ...child("x", 1), end_page: 1 }]), /check constraint/);
   await assert.rejects(replace(A, [{ ...child("x", 1), parent: "missing" }]), /foreign key/);
   assert.deepEqual(await keys(), before);
+});
+
+test("the link and version change together with the sections, or not at all", async () => {
+  const origin = async () => (await as(A, "select url, version from sources where id = $1", [book.id]))[0];
+  const v1 = { url: "https://example.com/book", version: "v1" };
+  await replace(A, [CHAPTER], v1);
+  await replace(A, [CHAPTER]);
+  assert.deepEqual(await origin(), v1);
+  await assert.rejects(replace(A, [{ ...CHAPTER, end_page: 0 }], { ...v1, version: "v2" }), /check constraint/);
+  assert.deepEqual(await origin(), v1);
+  await replace(A, [CHAPTER], { url: null, version: null });
+  assert.deepEqual(await origin(), { url: null, version: null });
 });
 
 test("only the owner can replace sections", async () => {

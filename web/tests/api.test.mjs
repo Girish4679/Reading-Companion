@@ -13,6 +13,7 @@ const SECTIONS = { items: [{ key: "a", parent: null, title: "A", start_page: 1, 
 const row = { id: ID, title: "T", page: 5, body: "n", reading_log: [{ page: 5 }] };
 let authDown = false;
 let dbError = null;
+let lastRpc;
 let logs = "";
 let cookie = "";
 let base, app;
@@ -26,7 +27,11 @@ const fake = createServer((req, res) => {
   if (pathname === "/auth/v1/logout") return send(204);
   if (req.headers.authorization !== `Bearer ${token}`) return send(401, { message: "not acting as the user" });
   if (dbError) return send(dbError.status, dbError.body);
-  if (pathname === "/rest/v1/rpc/replace_sections") return send(204);
+  if (pathname === "/rest/v1/rpc/replace_sections") {
+    let raw = "";
+    req.on("data", (d) => (raw += d)).on("end", () => { lastRpc = JSON.parse(raw); send(204); });
+    return;
+  }
   if (pathname === "/rest/v1/sections") return send(200, SECTIONS.items);
   send(req.method === "POST" ? 201 : 200, req.headers.accept?.includes("pgrst.object") ? row : [row]);
 });
@@ -80,6 +85,16 @@ test("a link that's already used gets a clear message", async () => {
   const res = await call("POST", "/sources", { title: "T", url: "https://arxiv.org/abs/1" });
   dbError = null;
   assert.equal(res.status, 409);
+});
+
+test("sections can be saved with their link and version", async () => {
+  const put = (origin) => call("PUT", `/sources/${ID}/sections`, { ...SECTIONS, origin });
+  assert.equal((await put({ url: "https://arxiv.org/abs/1", version: "v7" })).status, 204);
+  assert.deepEqual(lastRpc.origin, { url: "https://arxiv.org/abs/1", version: "v7" });
+  assert.equal((await put({ url: null, version: null })).status, 204);
+  assert.equal((await put(undefined)).status, 204);
+  assert.ok(!("origin" in lastRpc));
+  assert.equal((await put({ url: "http://arxiv.org/abs/1", version: "v7" })).status, 400);
 });
 
 test("bad input is refused", async () => {

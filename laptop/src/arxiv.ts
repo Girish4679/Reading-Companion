@@ -1,7 +1,8 @@
 // Fetches a paper from arXiv once and keeps that exact version (D44).
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
+import { save } from "./files.ts";
 
 export type Paper = { title: string; author: string; url: string; version: string; file: string };
 
@@ -29,19 +30,24 @@ async function get(url: string): Promise<Response> {
   return res;
 }
 
-export async function fetchPaper(input: { id: string; version?: string }, folder: string): Promise<Paper> {
+/** The newest version of a paper already in the folder. */
+export const newestKept = (files: string[], name: string): string | undefined =>
+  files.map((f) => f.match(/^(.+)v(\d+)\.pdf$/)).filter((m) => m?.[1] === name).map((m) => Number(m![2])).sort((a, b) => b - a).map((n) => `v${n}`)[0];
+
+export const paperUrl = (id: string) => `https://arxiv.org/abs/${id}`;
+
+/** `pinned` is the version already imported. Without a version in the link it is kept, so page citations stay correct. */
+export async function fetchPaper(input: { id: string; version?: string }, folder: string, pinned?: string | null): Promise<Paper> {
   mkdirSync(folder, { recursive: true });
   const name = input.id.replace("/", "-");
-  // Without a version in the link, keep the copy we already have, so page citations stay correct.
-  const kept = readdirSync(folder).map((f) => f.match(/^(.+)(v\d+)\.pdf$/)).find((m) => m?.[1] === name)?.[2];
-  const wanted = input.version ?? kept ?? "";
+  const wanted = input.version ?? pinned ?? newestKept(readdirSync(folder), name) ?? "";
   const about = parseEntry(await (await get(`https://export.arxiv.org/api/query?id_list=${input.id}${wanted}`)).text());
   const file = join(folder, `${name}${about.version}.pdf`);
   if (!existsSync(file)) {
     await wait(3000); // arXiv asks for at most one request every three seconds
     const data = new Uint8Array(await (await get(`https://arxiv.org/pdf/${input.id}${about.version}`)).arrayBuffer());
     if (new TextDecoder().decode(data.slice(0, 5)) !== "%PDF-") throw new Error("arXiv didn't return a PDF for this paper");
-    writeFileSync(file, data);
+    save(file, data);
   }
-  return { ...about, url: `https://arxiv.org/abs/${input.id}`, file };
+  return { ...about, url: paperUrl(input.id), file };
 }
