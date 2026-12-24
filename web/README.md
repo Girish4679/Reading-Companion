@@ -1,6 +1,6 @@
 # Reading Companion website
 
-Next.js site and REST API, with Supabase for login and data. Design: decisions D36–D40 in
+Next.js site and REST API, with Supabase for login and data. Design: decisions D36–D46 in
 [the decision log](../specs/decision-log.md).
 
 ## Set up
@@ -17,7 +17,7 @@ stranger could use up your attempts.
 Errors are logged as JSON lines. A `ref` shown on screen matches the `ref` in the log.
 
 ## Checks
-`npm test` runs the real migration in an in-memory Postgres and tests the privacy rules. `npm run test:api` builds the
+`npm test` runs the real migrations in an in-memory Postgres and tests the privacy rules. `npm run test:api` builds the
 site and calls every endpoint against a stand-in Supabase. Also `npm run typecheck`,
 `npm run lint`, and `npm run build`.
 

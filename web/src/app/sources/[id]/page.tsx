@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, useAction, useApi } from "@/lib/client";
-import type { LogEntry, Note, Source } from "@/lib/types";
+import type { LogEntry, Note, Section, Source } from "@/lib/types";
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -22,13 +22,14 @@ export default function Reading() {
   const source = useApi<Source>(`/sources/${id}`);
   const log = useApi<{ items: LogEntry[] }>(`/sources/${id}/reading-log`);
   const notes = useApi<{ items: Note[] }>(`/sources/${id}/notes`);
+  const sections = useApi<{ items: Section[] }>(`/sources/${id}/sections`);
   const { busy, error, run } = useAction();
-  const reloadPages = () => Promise.all([source.reload(), log.reload()]);
+  const reloadPages = () => Promise.all([source.reload(), log.reload(), sections.reload()]);
   const entries = log.data?.items ?? [];
 
   if (source.error && !source.data) return <><Link href="/">← All reading</Link><p className="error" role="alert">{source.error}</p></>;
   if (!source.data) return <p className="muted">Loading…</p>;
-  const { title, author, current_page } = source.data;
+  const { title, author, url, version, current_page } = source.data;
 
   return (
     <>
@@ -36,6 +37,7 @@ export default function Reading() {
       <div>
         <h1>{title}</h1>
         <p className="muted">{[author, current_page ? `You're on page ${current_page}` : null].filter(Boolean).join(" · ")}</p>
+        {url && <a href={url} target="_blank" rel="noreferrer">Open the original{version && ` (${version})`}</a>}
       </div>
 
       <section>
@@ -70,6 +72,14 @@ export default function Reading() {
         )}
       </section>
 
+      {sections.error && <p className="error" role="alert">{sections.error}</p>}
+      {!!sections.data?.items.length && (
+        <details>
+          <summary>Sections ({sections.data.items.filter((s) => s.read).length} of {sections.data.items.length} read)</summary>
+          <SectionTree all={sections.data.items} parent={null} />
+        </details>
+      )}
+
       <section>
         <h2>Notes</h2>
         <NoteForm
@@ -93,6 +103,30 @@ export default function Reading() {
         </button>
       </div>
     </>
+  );
+}
+
+function SectionTree({ all, parent }: { all: Section[]; parent: string | null }) {
+  return (
+    <ul className="tree">
+      {all.filter((s) => s.parent === parent).map((s) => {
+        const inside = all.filter((x) => x.key.startsWith(`${s.key}/`));
+        const row = <>{s.title} <span className="muted">{s.start_page && `p. ${s.start_page}`}{s.read && " · read"}</span></>;
+        if (!inside.length) return <li key={s.key}>{row}</li>;
+        const whole = [s, ...inside];
+        const read = whole.filter((x) => x.read).length;
+        return (
+          <li key={s.key}>
+            <details>
+              <summary>
+                {s.title} <span className="muted">{s.start_page && `p. ${s.start_page} · `}{read === whole.length ? "read" : `${read} of ${whole.length} read`}</span>
+              </summary>
+              <SectionTree all={all} parent={s.key} />
+            </details>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

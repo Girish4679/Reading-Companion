@@ -261,3 +261,40 @@ Keep this log (why), [architecture.md](architecture.md) (how it fits together to
 are out of date. The code, migrations and tests now show what the system does.
 **Considered:** Rewriting them. Much of that would describe features that aren't designed yet.
 **Cost accepted:** Less detail in one place, so architecture.md must be updated with each milestone.
+
+---
+
+*Added 2026-12-23, Milestone 2 design.*
+
+### D42 — Source text stays on the laptop; Supabase holds pointers **[C]**
+Supabase stores titles, section names, page numbers, links and reading position, plus typed notes and finished
+lessons. The text of books, papers and articles is kept only in `Text/`, which git ignores.
+**Why:** Most sources are copyrighted, and being free to read doesn't allow re-hosting. arXiv's terms say the same.
+**Considered:** Storing openly licensed text in Supabase, which means checking a license per document.
+**Cost accepted:** The website can't show the full text, only a link to the original. The laptop is needed to write lessons.
+**Not decided:** Where handwritten pieces of writing will live. They are a future kind of source, not to be confused
+with typed notes.
+
+### D43 — Split by the document's own sections **[C]**
+The smallest headed section is the unit that is chosen, taught, cited and reviewed. Each one keeps its parent and
+printed pages. Its key is a readable path, such as `chapter-9/unreliable-networks`, so importing again keeps its identity.
+**Why:** Sections hold one idea and have names. DDIA gives 230, usually about 2 pages long.
+**Considered:** Equal chunks of about 500 words. They fit any document but cut ideas in half. Sections can still be
+split further for search in milestone 5.
+**Pages:** A PDF without its own page numbers uses PDF pages. Reference lists and front and back matter are left out.
+**Cost accepted:** A PDF without a built-in table of contents can't be imported yet.
+
+### D44 — Papers are fetched once and pinned to a version **[C]**
+An arXiv link downloads the PDF once. Supabase stores the link and version.
+**Why:** A new version could break page citations, and fetching every time adds a way to fail.
+
+### D45 — A section is read once the saved page is past its last page **[C]**
+**Why:** Lessons should never ask about something half-read.
+**Cost accepted:** It can lag by a page. For the final page, reaching it is enough, because nothing follows it.
+
+### D46 — The laptop uses the REST API, signed in as the user **[C]**
+The user signs in once per laptop, and the session is kept in the macOS Keychain.
+**Why:** One set of checks for every caller, and a leaked session exposes one account instead of all of them.
+**Considered:** Calling Supabase directly as the user, and a Supabase secret key, which bypasses every access rule.
+**Cost accepted:** If the session ends, unattended jobs stop until the user signs in again.
+**May change:** Switch to the secret key if sign-ins interrupt the milestone 3 lesson job too often.
