@@ -3,8 +3,19 @@ export type Source = {
   title: string;
   author: string | null;
   type: "book" | "paper" | "article";
+  url: string | null;
+  version: string | null;
   created_at: string;
   current_page: number | null;
+};
+
+export type Section = {
+  key: string;
+  parent: string | null;
+  title: string;
+  start_page: number | null;
+  end_page: number | null;
+  read: boolean;
 };
 
 export type LogEntry = { id: string; source_id: string; page: number; created_at: string };

@@ -36,6 +36,9 @@ button:disabled { opacity: .55; cursor: default; }
 .between { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 ul { list-style: none; padding: 0; display: grid; gap: .5rem; }
 li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .75rem .9rem; }
+.tree li li { border: 0; padding: .25rem 0 .25rem 1rem; }
+.tree, .tree ul { margin-top: .5rem; }
+.tree ul { gap: 0; }
 .note { white-space: pre-wrap; overflow-wrap: anywhere; }
 .muted { color: var(--muted); font-size: .9rem; }
 .confusing, .error { color: var(--warn); }

@@ -2,7 +2,7 @@ import "server-only";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { ApiError } from "./api";
-import type { LogEntry, Note, Source } from "./types";
+import type { LogEntry, Note, Section, Source } from "./types";
 
 // The only module that queries the database.
 
@@ -13,6 +13,9 @@ export const newSource = z.object({
   title: z.string().trim().min(1).max(300),
   author: z.string().trim().max(300).nullish(),
   type: z.enum(["book", "paper", "article"]).optional(),
+  // Shown as a link, so only https is allowed.
+  url: z.url({ protocol: /^https$/ }).max(500).nullish(),
+  version: z.string().trim().min(1).max(50).nullish(),
 });
 export const sourceChanges = newSource.partial().refine(notEmpty, "Nothing to change");
 export const logEntry = z.object({ page });
@@ -23,9 +26,26 @@ export const newNote = z.object({
 });
 export const noteChanges = newNote.partial().refine(notEmpty, "Nothing to change");
 
+const section = z
+  .object({
+    key: z.string().min(1).max(500),
+    parent: z.string().nullish(),
+    title: z.string().trim().min(1).max(300),
+    start_page: page.nullish(),
+    end_page: page.nullish(),
+  })
+  .refine((s) => (s.start_page ?? 0) <= (s.end_page ?? 0) && !s.start_page === !s.end_page, "Pages are out of order");
+export const sectionList = z.object({
+  // Supabase returns at most 1,000 rows per query.
+  items: z.array(section).min(1).max(1000).refine((items) => {
+    const seen = new Set<string>();
+    return items.every((s) => !seen.has(s.key) && (!s.parent || seen.has(s.parent)) && seen.add(s.key));
+  }, "Each key must be unique, and a parent must come before its children"),
+});
+
 const LOG = "id, source_id, page, created_at";
 const NOTE = "id, source_id, page, body, confusing, created_at, updated_at";
-const SOURCE = "id, title, author, type, created_at, reading_log(page)";
+const SOURCE = "id, title, author, type, url, version, created_at, reading_log(page)";
 
 function check<T>({ data, error }: { data: T; error: PostgrestError | null }): T {
   if (error) throw error;
@@ -41,6 +61,12 @@ function found<T>(row: T | null): T {
 // A failed foreign key on insert means the book isn't there, or isn't yours.
 function inserted<T>(result: { data: T; error: PostgrestError | null }): T {
   if (result.error?.code === "23503") throw new ApiError(404, "Not found");
+  return check(result);
+}
+
+// A link can only be used once per user.
+function added<T>(result: { data: T; error: PostgrestError | null }): T {
+  if (result.error?.code === "23505") throw new ApiError(409, "You already have a reading with this link");
   return check(result);
 }
 
@@ -62,12 +88,12 @@ export const getSource = async (db: SupabaseClient, id: string) =>
 
 export async function addSource(db: SupabaseClient, values: z.infer<typeof newSource>) {
   // One query, so a saved book is never reported as failed.
-  const row = check(await db.from("sources").insert(values).select("id, title, author, type, created_at").single());
-  return { ...row, current_page: null } as Source;
+  const result = await db.from("sources").insert(values).select("id, title, author, type, url, version, created_at").single();
+  return { ...added(result), current_page: null } as Source;
 }
 
 export async function updateSource(db: SupabaseClient, id: string, values: z.infer<typeof sourceChanges>) {
-  found(check(await db.from("sources").update(values).eq("id", id).select("id").maybeSingle()));
+  found(added(await db.from("sources").update(values).eq("id", id).select("id").maybeSingle()));
   return getSource(db, id);
 }
 
@@ -76,6 +102,23 @@ export async function deleteSource(db: SupabaseClient, id: string) {
   if (result.error?.code === "23503")
     throw new ApiError(409, "Delete this book's notes and reading history first");
   found(check(result));
+}
+
+export async function listSections(db: SupabaseClient, sourceId: string): Promise<Section[]> {
+  const { current_page } = await getSource(db, sourceId);
+  const rows = check(
+    await db.from("sections").select("key, parent, title, start_page, end_page").eq("source_id", sourceId).order("position"),
+  ) as Omit<Section, "read">[];
+  const last = Math.max(...rows.map((s) => s.end_page ?? 0));
+  // A section is read once you're past its last page (D45). Nothing follows the final page, so reaching it is enough.
+  const read = (end: number | null) => !!current_page && !!end && (current_page > end || (end === last && current_page === last));
+  return rows.map((s) => ({ ...s, read: read(s.end_page) }));
+}
+
+export async function replaceSections(db: SupabaseClient, sourceId: string, { items }: z.infer<typeof sectionList>) {
+  const { error } = await db.rpc("replace_sections", { source: sourceId, items: items.map((s, position) => ({ ...s, position })) });
+  if (error?.code === "P0002") throw new ApiError(404, "Not found");
+  if (error) throw error;
 }
 
 export async function listLog(db: SupabaseClient, sourceId: string) {
