@@ -1,7 +1,7 @@
 # Architecture
 
 How the system fits together today. The reasons are in the [decision log](decision-log.md) (D-numbers). Updated with
-each milestone; last updated 2026-12-23, with Milestone 2.
+each milestone; last updated 2026-12-23, with Milestone 2b.
 
 ## Today
 
@@ -38,11 +38,13 @@ in [the migrations](../web/supabase/migrations/).
 ### What happens on an import
 1. The importer in [`laptop/`](../laptop/) reads the PDF's text, page numbers and table of contents. For an arXiv
    link, it downloads the PDF first and keeps that version (D44).
-2. It cuts the text at each heading, using the height the table of contents points to when there is one. It drops page
+2. If the PDF has no table of contents, it detects headings from their style and numbering, and the owner approves the
+   list (D47).
+3. It cuts the text at each heading, using the height the table of contents points to when there is one. It drops page
    headers, reference lists, and front and back matter, and says what it left out or couldn't place.
-3. It sends the section list to the REST API, signed in as the user (D46). Postgres replaces the old list, link and
+4. It sends the section list to the REST API, signed in as the user (D46). Postgres replaces the old list, link and
    version in one transaction, so a failed import leaves the old ones in place.
-4. It saves the full text in `Text/Library/`, which git ignores. Importing again updates the same reading.
+5. It saves the full text in `Text/Library/`, which git ignores. Importing again updates the same reading.
 
 A section counts as read once the saved page is past its last page (D45).
 

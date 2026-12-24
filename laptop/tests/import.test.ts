@@ -36,14 +36,16 @@ const stored = new URL(`../../Text/Library/${ID}.json`, import.meta.url);
 after(() => { site.close(); forget(); rmSync(stored, { force: true }); });
 
 // A small two-page PDF with a table of contents. It includes a blank bookmark, a dangling one, and one that uses a page number.
-function pdf(more = "more"): string {
-  const text = (s: string) => { const b = `BT /F 12 Tf 14 TL 50 700 Td ${s.split("\n").map((l) => `(${l}) Tj T*`).join(" ")} ET`; return `<</Length ${b.length}>>stream\n${b}\nendstream`; };
+function pdf(more = "more", unlisted = ""): string {
+  const stream = (s: string) => { const b = `BT /F 12 Tf 14 TL 50 700 Td ${s} ET`; return `<</Length ${b.length}>>stream\n${b}\nendstream`; };
+  const text = (s: string) => stream(s.split("\n").map((l) => `(${l}) Tj T*`).join(" "));
   const objects = [
-    "<</Type/Catalog/Pages 2 0 R/Outlines 8 0 R>>", "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>",
-    ...[5, 6].map((c) => `<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Contents ${c} 0 R/Resources<</Font<</F 7 0 R>>>>>>`),
-    text("Alpha\nSECRET BOOK TEXT"), text(`Beta\n${more}`), "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+    `<</Type/Catalog/Pages 2 0 R${unlisted ? "" : "/Outlines 8 0 R"}>>`, "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>",
+    ...[5, 6].map((c) => `<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Contents ${c} 0 R/Resources<</Font<</F 7 0 R/B 13 0 R>>>>>>`),
+    unlisted ? stream(unlisted) : text("Alpha\nSECRET BOOK TEXT"), text(`Beta\n${more}`), "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
     "<</First 9 0 R/Last 12 0 R/Count 4>>", "<</Title(Alpha)/Parent 8 0 R/Next 10 0 R/Dest[3 0 R/Fit]>>", "<</Title(Beta)/Parent 8 0 R/Prev 9 0 R/Next 11 0 R/Dest[1/Fit]>>",
     "<</Title( )/Parent 8 0 R/Prev 10 0 R/Next 12 0 R/Dest[4 0 R/Fit]>>", "<</Title(Gone)/Parent 8 0 R/Prev 11 0 R/Dest[99 0 R/Fit]>>",
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold>>",
   ];
   let out = "%PDF-1.4\n";
   const at = objects.map((o, i) => { const n = out.length; out += `${i + 1} 0 obj${o}endobj\n`; return n; });
@@ -100,6 +102,20 @@ test("a different file only keeps the reading's link if you say it's the same ve
     origins.push(sent.at(-1)!.body.origin);
   }
   assert.deepEqual(origins, [{ url: null, version: null }, { url: "https://arxiv.org/abs/1", version: "v7" }]);
+});
+
+test("without a table of contents, nothing is imported until you approve the headings", async () => {
+  const body = "plain words for the body of the page ".repeat(8);
+  const file = pdf(body, `${["1 One", "2 Two", "3 Three", "4 Not real"].map((h) => `/B 14 Tf (${h}) Tj T* /F 10 Tf (${body}) Tj T*`).join(" ")}`);
+  const before = sent.length;
+  const no = await run("import", [file], ["n"]);
+  assert.equal(no.code, 1);
+  assert.match(no.out, /3\. Three/);
+  assert.ok(sent.slice(before).every((s) => s.method === "GET"));
+
+  const yes = await run("import", [file], ["4", "y", "0", "Plain"]);
+  assert.equal(yes.code, 0, yes.out);
+  assert.deepEqual(sent.at(-1)!.body.items!.map((s) => s.title), ["One", "Two", "Three"]);
 });
 
 test("an ended session says what to do and changes nothing", async () => {

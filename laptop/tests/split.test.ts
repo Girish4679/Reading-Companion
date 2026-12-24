@@ -139,7 +139,7 @@ test("keeps the newest version of a paper", () =>
 
 test("a missing heading is reported, and no table of contents is refused", () => {
   assert.equal(split([page(1, "text")], [{ title: "Gone", depth: 0, page: 0, top: null }]).warnings.length, 1);
-  assert.throws(() => split([page(1, "text")], []), /no built-in table of contents/);
+  assert.throws(() => split([page(1, "text")], []), /no headings/);
 });
 
 test("reads arXiv links and answers", () => {

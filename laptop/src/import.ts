@@ -8,6 +8,8 @@ import { ask, main } from "./ask.ts";
 import { save } from "./files.ts";
 import { readPdf } from "./pdf.ts";
 import { call } from "./site.ts";
+import { approve } from "./approve.ts";
+import { detect } from "./detect.ts";
 import { split, type Section } from "./split.ts";
 
 type Origin = { url: string | null; version: string | null };
@@ -51,8 +53,16 @@ await main(async () => {
   const data = readFileSync(file);
   const sha256 = createHash("sha256").update(data).digest("hex");
 
-  const { title: found, pages, outline, labelled } = await readPdf(new Uint8Array(data));
+  const { title: found, pages, outline: builtIn, labelled } = await readPdf(new Uint8Array(data));
+  // Detected headings are a guess, so nothing is imported until you've looked at them.
+  let outline = builtIn;
+  if (!builtIn.length) {
+    const detected = detect(pages);
+    detected.warnings.forEach((w) => console.log(w));
+    outline = check ? detected.outline : await approve(detected.outline, pages);
+  }
   const { sections, warnings } = split(pages, outline);
+  if (check && !builtIn.length) console.log("No built-in table of contents. These headings were detected:");
   if (check) {
     for (const s of sections) {
       const words = s.pages.reduce((n, p) => n + p.text.split(/\s+/).length, 0);

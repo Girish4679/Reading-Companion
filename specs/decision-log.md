@@ -282,7 +282,7 @@ printed pages. Its key is a readable path, such as `chapter-9/unreliable-network
 **Considered:** Equal chunks of about 500 words. They fit any document but cut ideas in half. Sections can still be
 split further for search in milestone 5.
 **Pages:** A PDF without its own page numbers uses PDF pages. Reference lists and front and back matter are left out.
-**Cost accepted:** A PDF without a built-in table of contents can't be imported yet.
+**Cost accepted:** It depends on finding the headings. D47 covers PDFs without a built-in table of contents.
 
 ### D44 — Papers are fetched once and pinned to a version **[C]**
 An arXiv link downloads the PDF once. Supabase stores the link and version.
@@ -298,3 +298,20 @@ The user signs in once per laptop, and the session is kept in the macOS Keychain
 **Considered:** Calling Supabase directly as the user, and a Supabase secret key, which bypasses every access rule.
 **Cost accepted:** If the session ends, unattended jobs stop until the user signs in again.
 **May change:** Switch to the secret key if sign-ins interrupt the milestone 3 lesson job too often.
+
+---
+
+*Added 2026-12-23, Milestone 2b.*
+
+### D47 — Without a table of contents, detect headings by style and numbering, then ask **[C]**
+Section numbers must count up in one consistent style. The detector weighs the whole document and keeps the best
+sequence, so one stray number can't hide the sections after it. Without numbers, type larger than the body
+text marks the headings. The owner sees the list and can remove wrong entries before anything is imported.
+**Why:** Well-known papers such as ResNet and BERT have no built-in table of contents. This is free, repeatable and quick.
+**Considered:** Asking an AI model, which uses the Claude plan and can invent headings. Splitting by page, which cuts ideas
+in half and gives sections no names.
+**Evidence:** PDFs that have a table of contents were used as the answer key. Batches of unseen papers exposed what tuning
+hid: numbered lines of code, numbered footnotes, and appendices in another style. All three are fixed, and none of the 38
+documents tried now fails.
+**Cost accepted:** It's still a guess, which is why it asks. A missed heading can't be added by hand, though a gap in the
+numbers is reported. Scans are refused because they contain no text.

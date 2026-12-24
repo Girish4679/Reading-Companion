@@ -20,25 +20,21 @@ const joined = (lines: Line[]): Line[] =>
     return all;
   }, []);
 
-export async function readPdf(data: Uint8Array): Promise<{ title: string; pages: Page[]; outline: Entry[]; labelled: boolean }> {
+type Loaded = Awaited<ReturnType<Awaited<ReturnType<typeof getDocument>["promise"]>["getPage"]>>;
+
+/** Real font names, such as "Times-Bold". PDF.js's own ids differ on each page if every page embeds its own fonts. */
+async function fontNames(page: Loaded): Promise<(id: string) => string> {
+  await page.getOperatorList(); // loads the fonts
+  return (id) => {
+    const name = page.commonObjs.has(id) ? (page.commonObjs.get(id) as { name?: string }).name : undefined;
+    return name?.replace(/^[A-Z]{6}\+/, "") || id;
+  };
+}
+
+/** Loading fonts is slow, so by default it's only done when the headings have to be detected. */
+export async function readPdf(data: Uint8Array, fonts?: boolean): Promise<{ title: string; pages: Page[]; outline: Entry[]; labelled: boolean }> {
   const doc = await getDocument({ data, verbosity: 0, isEvalSupported: false }).promise;
   try {
-    const { printed, labelled } = printedNumbers(await doc.getPageLabels(), doc.numPages);
-    const sheets: { printed: number | null; lines: Line[] }[] = [];
-    for (let i = 0; i < doc.numPages; i++) {
-      const { items } = await (await doc.getPage(i + 1)).getTextContent();
-      const lines: Line[] = [{ text: "", y: null }];
-      for (const x of items) {
-        if (!("str" in x)) continue;
-        const line = lines.at(-1)!;
-        line.text += x.str;
-        if (x.str.trim()) line.y ??= x.transform[5] as number;
-        if (x.hasEOL) lines.push({ text: "", y: null });
-      }
-      sheets.push({ printed: printed[i]!, lines });
-    }
-    const pages = withoutHeaders(sheets).map((lines, i) => ({ printed: printed[i]!, pdf: i + 1, lines: joined(lines) }));
-
     const outline: Entry[] = [];
     type Node = Awaited<ReturnType<typeof doc.getOutline>>[number];
     // One broken bookmark shouldn't stop the import, so an unusable target counts as no target.
@@ -64,6 +60,29 @@ export async function readPdf(data: Uint8Array): Promise<{ title: string; pages:
       }
     };
     await walk((await doc.getOutline()) ?? [], 0);
+
+    const { printed, labelled } = printedNumbers(await doc.getPageLabels(), doc.numPages);
+    const sheets: { printed: number | null; lines: Line[] }[] = [];
+    for (let i = 0; i < doc.numPages; i++) {
+      const sheet = await doc.getPage(i + 1);
+      const { items } = await sheet.getTextContent();
+      const fontName = (fonts ?? !outline.length) ? await fontNames(sheet) : (id: string) => id;
+      const lines: Line[] = [{ text: "", y: null }];
+      for (const x of items) {
+        if (!("str" in x)) continue;
+        const line = lines.at(-1)!;
+        line.text += x.str;
+        if (x.str.trim()) {
+          line.y ??= x.transform[5] as number;
+          // Small capitals mix two sizes, so a line counts as its first font at its largest size.
+          line.size = Math.max(line.size ?? 0, Math.round(x.height * 10) / 10);
+          line.style = `${line.style?.split("@")[0] ?? fontName(x.fontName)}@${line.size}`;
+        }
+        if (x.hasEOL) lines.push({ text: "", y: null });
+      }
+      sheets.push({ printed: printed[i]!, lines });
+    }
+    const pages = withoutHeaders(sheets).map((lines, i) => ({ printed: printed[i]!, pdf: i + 1, lines: joined(lines) }));
     const info = (await doc.getMetadata()).info as { Title?: string };
     return { title: info.Title?.trim() ?? "", pages, outline, labelled };
   } finally {

@@ -1,7 +1,7 @@
 // Cuts a document's pages into its own headed sections (D43). No PDF or network code here, so it's easy to test.
 
-/** `y` is the height on the page, if known. PDF heights count up from the bottom. */
-export type Line = { text: string; y: number | null };
+/** `y` is the height on the page, if known. PDF heights count up from the bottom. `style` is the font and size. */
+export type Line = { text: string; y: number | null; style?: string; size?: number };
 /** `printed` is the number on the page itself, or null for pages without one, such as a book's front matter. */
 export type Page = { printed: number | null; pdf: number; lines: Line[] };
 /** One entry of the document's built-in table of contents: its position in the page list, and its height on that page. */
@@ -88,7 +88,7 @@ const order = (a: Place, b: Place) => a.page - b.page || a.line - b.line;
 
 export function split(pages: Page[], outline: Entry[]): { sections: Section[]; warnings: string[] } {
   const warnings: string[] = [];
-  if (!outline.length) throw new Error("This PDF has no built-in table of contents, so its sections can't be found. That isn't supported yet.");
+  if (!outline.length) throw new Error("There are no headings to split this PDF by.");
 
   let last: Place = { page: -1, line: 0 };
   const taken = new Map<number, Set<number>>();

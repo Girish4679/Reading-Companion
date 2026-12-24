@@ -12,7 +12,8 @@ Each milestone starts with a design discussion. Building starts once its decisio
 |---|---|---|
 | 0 | **Question quality test:** Haiku 5.5 vs. a local Qwen 3.5 9B on the same DDIA passages, rated blind | A model and prompt are chosen on evidence. Models chosen (D34); ratings still to confirm quality |
 | 1 | **Small hosted app:** login, save your page, take notes | You can save on one device and resume on another. Built and live |
-| 2 | **Import:** PDFs and arXiv papers into sections | DDIA and one paper are imported with correct sections and pages |
+| 2 | **Import:** PDFs and arXiv papers into sections | DDIA and one paper are imported with correct sections and pages. Done |
+| 2b | **Heading detection** for PDFs without a table of contents (D47) | A paper such as ResNet imports with the right sections. Built |
 | 3 | **Daily lesson:** multiple choice plus one or two open-ended questions, with page citations | You can finish a lesson on pages you just read |
 | 3b | **Handwritten pieces of writing (D21):** photographed pages, transcribed by AI and checked by the owner | Lessons can be made from them, starting with 39 lectures of notes on Vizuara's "Building an LLM from scratch" course |
 | 4 | **Spaced review and streaks** | Weak concepts return on schedule |
@@ -30,7 +31,7 @@ Three reading sessions a week for four weeks, then check whether more is remembe
 
 ## Later
 - Visual polish of the website, once the MVP proves useful
-- Web articles, `.txt` files, and PDFs without a table of contents
+- Web articles and `.txt` files
 - A "today's lesson" link for other tools, including Muse
 - Multiple users
 

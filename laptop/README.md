@@ -1,7 +1,7 @@
 # Laptop importer
 
 Splits a PDF or arXiv paper into its own sections. Section names and page numbers go to the website, and the text stays
-in `Text/`, which git ignores. Design: decisions D42–D46 in [the decision log](../specs/decision-log.md).
+in `Text/`, which git ignores. Design: decisions D42–D47 in [the decision log](../specs/decision-log.md).
 
 Needs macOS, because the session is kept in the Keychain.
 
@@ -14,7 +14,8 @@ npm run import -- "../Text/Books/my-book.pdf"
 ```
 Add `--check` to see the sections without saving anything to the website. Importing the same thing again updates it.
 
-The PDF needs a built-in table of contents. Set `READING_COMPANION_URL` to use another site, such as
+If a PDF has no built-in table of contents, its headings are detected and you're asked to approve them. Scans aren't
+supported. Set `READING_COMPANION_URL` to use another site, such as
 http://localhost:3000.
 
 ## Checks

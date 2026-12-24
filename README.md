@@ -9,7 +9,7 @@ concepts back before you forget them. It starts with *Designing Data-Intensive A
 |---|---|
 | 0. Question quality test: which AI model writes good enough questions? | Models chosen; human ratings in progress |
 | 1. Web app: sign in, save your page, take notes | Built and live |
-| 2. Import books and papers | Built, not yet live |
+| 2. Import books and papers | Built and live |
 | 3. Daily lesson | Planned |
 | 4. Spaced review and streaks | Planned |
 | 5. Ask questions about the book | Planned |
